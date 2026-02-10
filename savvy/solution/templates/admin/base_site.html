@@ -1,0 +1,237 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block extrastyle %}
+<style>
+    :root {
+        --primary-bg: #09090b;
+        --card-bg: #18181b;
+        --card-border: rgba(255, 255, 255, 0.08);
+        --text-main: #fafafa;
+        --text-secondary: #a1a1aa;
+        --accent: #8b5cf6;
+        --accent-hover: #7c3aed;
+        --success: #10b981;
+        --header-bg: #27272a;
+        --input-bg: #27272a;
+        --border-color: #3f3f46;
+    }
+
+    /* Global Dark Theme */
+    body {
+        background-color: var(--primary-bg) !important;
+        color: var(--text-main) !important;
+    }
+
+    /* Container Layout */
+    #container {
+        max-width: 1200px;
+        margin: 0 auto;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        min-height: 100vh;
+        background: var(--primary-bg) !important;
+    }
+
+    /* Header */
+    #header {
+        background: var(--header-bg) !important;
+        color: var(--text-main) !important;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    #branding h1 {
+        color: var(--text-main) !important;
+    }
+
+    #header a:link,
+    #header a:visited {
+        color: var(--text-main) !important;
+    }
+
+    /* Content Area & Modules */
+    #content {
+        background: var(--primary-bg) !important;
+        color: var(--text-main) !important;
+    }
+
+    .module {
+        background: var(--card-bg) !important;
+        border: 1px solid var(--border-color) !important;
+        margin-bottom: 20px !important;
+    }
+
+    .module caption,
+    .module h2 {
+        background: var(--header-bg) !important;
+        color: var(--text-main) !important;
+    }
+
+    /* Links */
+    a:link,
+    a:visited {
+        color: var(--accent) !important;
+    }
+
+    div.breadcrumbs {
+        background: var(--card-bg) !important;
+        color: var(--text-secondary) !important;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    div.breadcrumbs a {
+        color: var(--text-secondary) !important;
+    }
+
+    /* Tables */
+    table {
+        background: var(--card-bg) !important;
+        color: var(--text-main) !important;
+        border: 1px solid var(--border-color);
+    }
+
+    td,
+    th {
+        border-bottom: 1px solid var(--border-color) !important;
+        color: var(--text-main) !important;
+    }
+
+    tr.row1 {
+        background: rgba(255, 255, 255, 0.03) !important;
+    }
+
+    tr.row2 {
+        background: rgba(255, 255, 255, 0.06) !important;
+    }
+
+    /* Forms */
+    .form-row {
+        border-bottom: 1px solid var(--border-color) !important;
+    }
+
+    label {
+        color: var(--text-main) !important;
+    }
+
+    input[type=text],
+    input[type=password],
+    input[type=email],
+    input[type=url],
+    input[type=number],
+    textarea,
+    select,
+    .vTextField,
+    .vLargeTextField {
+        background-color: var(--input-bg) !important;
+        color: white !important;
+        border: 1px solid var(--border-color) !important;
+        border-radius: 4px;
+        padding: 8px;
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+        border-color: var(--accent) !important;
+        outline: none;
+        box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .button,
+    input[type=submit] {
+        background: var(--accent) !important;
+        color: white !important;
+        border: none !important;
+        border-radius: 4px;
+        padding: 10px 15px;
+        cursor: pointer;
+    }
+
+    .button.default,
+    input[type=submit].default {
+        background: var(--success) !important;
+    }
+
+    /* =========================================
+       LAYOUT: CENTRALIZED GRID (Robust Alignment)
+       ========================================= */
+
+    /* Default Layout (No Sidebar) - Full Width */
+    #content-main {
+        width: 100% !important;
+        float: none !important;
+        max-width: none !important;
+    }
+
+    /* Dashboard Layout (Has Sidebar - .colMS) */
+    #content.colMS {
+        display: grid !important;
+        grid-template-columns: 1fr 300px !important;
+        gap: 30px !important;
+        align-items: start !important;
+    }
+
+    /* 1. Dashboard Stats (Top Row, Full Width) */
+    #dashboard-stats {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    /* 2. Main Content / App List (Bottom Left) */
+    #content.colMS #content-main {
+        width: 100% !important;
+        grid-column: 1 / 2;
+        /* Natural flow puts this in Row 2 if Row 1 is full */
+    }
+
+    /* 3. Sidebar (Bottom Right - Aligned with Apps) */
+    #content.colMS #content-related {
+        grid-column: 2 / 3;
+
+        /* Remove manual margins, let Grid handle alignment */
+        margin: 0 !important;
+
+        width: 100% !important;
+        float: none !important;
+        position: static !important;
+
+        background: var(--card-bg) !important;
+        border: 1px solid var(--border-color) !important;
+        border-radius: 8px;
+        padding: 20px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        display: block !important;
+    }
+
+    #content-related h3 {
+        color: var(--text-secondary) !important;
+        margin-top: 0;
+        font-size: 1.1em;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border-color);
+        margin-bottom: 15px;
+    }
+
+    /* Responsive: Stack on smaller screens */
+    @media (max-width: 1100px) {
+        #content.colMS {
+            display: flex !important;
+            flex-direction: column;
+        }
+
+        #content.colMS #content-related {
+            width: 100% !important;
+            margin-top: 30px !important;
+            order: 2;
+            /* Sidebar goes to bottom on mobile */
+        }
+    }
+</style>
+{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block branding %}
+<h1 id="site-name"><a href="{% url 'admin:index' %}">{{ site_header|default:_('Django administration') }}</a></h1>
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

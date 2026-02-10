@@ -1,0 +1,5 @@
+django>=6.0.1
+gunicorn
+whitenoise
+python-dotenv
+beautifulsoup4

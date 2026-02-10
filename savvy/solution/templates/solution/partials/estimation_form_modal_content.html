@@ -1,0 +1,59 @@
+<form method="post" action="{% url 'update_estimation' form.instance.pk %}" id="estimation-edit-form">
+    {% csrf_token %}
+    <style>
+        /* Fix for input visibility in dark mode modal */
+        #estimation-edit-form input,
+        #estimation-edit-form select,
+        #estimation-edit-form textarea {
+            background-color: rgba(9, 9, 11, 0.6) !important;
+            color: white !important;
+            border: 1px solid #3f3f46 !important;
+            border-radius: 0.5rem;
+            padding: 0.5rem;
+            width: 100%;
+            box-sizing: border-box;
+            /* Ensure padding doesn't break width */
+        }
+
+        #estimation-edit-form input:focus,
+        #estimation-edit-form select:focus,
+        #estimation-edit-form textarea:focus {
+            border-color: #8b5cf6 !important;
+            outline: none;
+        }
+
+        /* Specific fix for date picker icon */
+        #estimation-edit-form input[type="date"] {
+            color-scheme: dark;
+        }
+
+        #estimation-edit-form input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+        }
+    </style>
+
+    <div style="margin-bottom: 2rem;">
+        <h2 style="color: var(--accent); margin-top: 0;">Edit Estimation</h2>
+        <p style="color: var(--text-secondary); margin: 0;">{{ form.instance.client_id }} - {{
+            form.instance.client_name}}</p>
+    </div>
+
+    {% for field in form %}
+    <div style="margin-bottom: 1.5rem;">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}
+        <small style="color: var(--text-secondary); display: block; margin-top: -0.5rem; margin-bottom: 1rem;">{{
+            field.help_text }}</small>
+        {% endif %}
+        {% if field.errors %}
+        <div style="color: #f87171; font-size: 0.875rem;">{{ field.errors }}</div>
+        {% endif %}
+    </div>
+    {% endfor %}
+
+    <div style="display: flex; gap: 1rem; margin-top: 2rem; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+    </div>
+</form>

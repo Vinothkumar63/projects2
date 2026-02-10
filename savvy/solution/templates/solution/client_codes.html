@@ -1,0 +1,61 @@
+{% extends 'solution/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+        <h2 style="margin:0;">Client Codes Reference</h2>
+        <div style="display:flex; gap:1rem; align-items:center;">
+            <!-- Import Form -->
+            <form action="{% url 'import_clients' %}" method="post" enctype="multipart/form-data"
+                style="display:flex; gap:0.5rem; align-items:center;">
+                {% csrf_token %}
+                <label for="file-upload" class="btn btn-primary" style="margin:0; cursor:pointer;">
+                    Import Excel
+                </label>
+                <input id="file-upload" name="file" type="file" style="display:none;" onchange="this.form.submit()"
+                    accept=".xlsx, .xls">
+            </form>
+
+            <a href="{% url 'estimator_dashboard' %}" class="btn btn-secondary">
+                Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;">
+        <table class="display" style="width:100%; border-collapse: separate; border-spacing: 0;">
+            <thead>
+                <tr>
+                    <th>Client Name</th>
+                    <th>Digit 1 - Trade</th>
+                    <th>Cust Code</th>
+                    <th>Year</th>
+                    <th>Job Prefix</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td style="font-weight:600; color:var(--text-main);">{{ row.client_name }}</td>
+                    <td>
+                        <span class="badge"
+                            style="background:rgba(56, 189, 248, 0.1); color:var(--accent); border:1px solid rgba(56, 189, 248, 0.2);">
+                            {{ row.trade }}
+                        </span>
+                    </td>
+                    <td style="font-family:monospace; font-size:1.1em;">{{ row.cust_code }}</td>
+                    <td style="color:var(--text-secondary);">{{ row.year }}</td>
+                    <td style="font-family:monospace; color:var(--success);">{{ row.file_prefix }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align:center; padding:2rem;">
+                        No client codes found based on existing estimations.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

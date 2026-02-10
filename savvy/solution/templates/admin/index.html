@@ -1,0 +1,183 @@
+{% extends "admin/index.html" %}
+{% load static %}
+{% load admin_dashboard_tags %}
+
+{% block content %}
+<div id="dashboard-stats"
+    style="margin-bottom: 30px; background-color: var(--primary-bg); color: var(--text-main); padding: 20px; border-radius: 8px;">
+    <h2 style="color: var(--text-main); margin-bottom: 20px;">Dashboard Overview</h2>
+
+    {% get_admin_dashboard_stats as stats %}
+    {% get_automation_status as automation %}
+
+    <!-- Automation Control Panel -->
+    <div class="module"
+        style="padding: 20px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: rgba(139, 92, 246, 0.1) !important; border-color: rgba(139, 92, 246, 0.3) !important;">
+        <div>
+            <h3 style="margin: 0; color: var(--accent); font-size: 1.2rem;">Email Automation</h3>
+            <p style="margin: 5px 0 0; color: var(--text-secondary);">
+                Status:
+                <span id="auto-status-text"
+                    style="font-weight: bold; color: {% if automation.active %}#10b981{% else %}#ef4444{% endif %};">
+                    {% if automation.active %}RUNNING{% else %}STOPPED{% endif %}
+                </span>
+            </p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button onclick="toggleAutomation('start')" class="button default" style="background: #10b981 !important;">
+                Start
+            </button>
+            <button onclick="toggleAutomation('stop')" class="button" style="background: #ef4444 !important;">
+                Stop
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function toggleAutomation(action) {
+            fetch("{% url 'admin_automation_control' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: 'action=' + action
+            })
+                .then(response => response.json())
+                .then(data => {
+                    const statusText = document.getElementById('auto-status-text');
+                    if (data.status === 'active') {
+                        statusText.innerText = 'RUNNING';
+                        statusText.style.color = '#10b981';
+                        alert('Automation Started');
+                    } else {
+                        statusText.innerText = 'STOPPED';
+                        statusText.style.color = '#ef4444';
+                        alert('Automation Stopped');
+                    }
+                })
+                .catch(err => console.error('Error:', err));
+        }
+    </script>
+
+    <div style="display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;">
+        <!-- Chart 1: Job Types -->
+        <div style="flex: 1; min-width: 300px;" class="module">
+            <div style="padding: 15px; border-bottom: 1px solid var(--card-border);">
+                <h3 style="margin: 0; color: var(--accent);">Estimations by Type</h3>
+            </div>
+            <div style="padding: 20px; height: 300px;">
+                <canvas id="typeChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 2: Status -->
+        <div style="flex: 1; min-width: 300px;" class="module">
+            <div style="padding: 15px; border-bottom: 1px solid var(--card-border);">
+                <h3 style="margin: 0; color: var(--accent);">Estimations by Status</h3>
+            </div>
+            <div style="padding: 20px; height: 300px;">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ block.super }}
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const typeCtx = document.getElementById('typeChart').getContext('2d');
+        const statusCtx = document.getElementById('statusChart').getContext('2d');
+
+        // Common Chart Options
+        const commonOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    labels: {
+                        color: '#a1a1aa'
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: {
+                        color: 'rgba(255, 255, 255, 0.1)'
+                    },
+                    ticks: {
+                        color: '#a1a1aa'
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        color: '#a1a1aa'
+                    }
+                }
+            }
+        };
+
+        // Type Chart
+        new Chart(typeCtx, {
+            type: 'bar',
+            data: {
+                labels: {{ stats.type_labels | safe }},
+        datasets: [{
+            label: 'Count',
+            data: {{ stats.type_data | safe }},
+        backgroundColor: [
+            'rgba(139, 92, 246, 0.6)',
+            'rgba(236, 72, 153, 0.6)',
+            'rgba(34, 211, 238, 0.6)',
+            'rgba(251, 191, 36, 0.6)',
+            'rgba(167, 139, 250, 0.6)'
+        ],
+        borderColor: [
+            '#8b5cf6',
+            '#ec4899',
+            '#22d3ee',
+            '#fbbf24',
+            '#a78bfa'
+        ],
+        borderWidth: 1
+                }]
+            },
+        options: commonOptions
+        });
+
+    // Status Chart
+    new Chart(statusCtx, {
+        type: 'doughnut',
+        data: {
+            labels: {{ stats.status_labels | safe }},
+        datasets: [{
+            data: {{ stats.status_data | safe }},
+        backgroundColor: [
+            'rgba(16, 185, 129, 0.6)',
+            'rgba(245, 158, 11, 0.6)',
+            'rgba(239, 68, 68, 0.6)',
+            'rgba(139, 92, 246, 0.6)',
+            'rgba(113, 113, 122, 0.6)'
+        ],
+        borderColor: 'rgba(0,0,0,0)',
+        borderWidth: 0
+                }]
+            },
+        options: {
+        ...commonOptions,
+        scales: {
+            x: { display: false },
+            y: { display: false }
+        }
+    }
+        });
+    });
+</script>
+{% endblock %}

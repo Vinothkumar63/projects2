@@ -1,0 +1,387 @@
+{% extends 'solution/base.html' %}
+
+{% block content %}
+
+<!-- DataTables CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+
+<style>
+    /* DataTables Overrides for Violet Premium Theme */
+    .dataTables_wrapper {
+        color: var(--text-secondary);
+        font-family: inherit;
+        padding-bottom: 1rem;
+    }
+
+    /* Search & Length Inputs */
+    .dataTables_filter input,
+    .dataTables_length select {
+        background: rgba(9, 9, 11, 0.6) !important;
+        border: 1px solid var(--card-border) !important;
+        color: var(--text-main) !important;
+        border-radius: 0.5rem !important;
+        padding: 0.5rem 1rem !important;
+        font-size: 0.9rem !important;
+        height: auto !important;
+        transition: all 0.2s;
+    }
+
+    .dataTables_filter input:focus,
+    .dataTables_length select:focus {
+        border-color: var(--accent) !important;
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2) !important;
+        outline: none;
+    }
+
+    .dataTables_filter {
+        margin-bottom: 1.5rem;
+    }
+
+    .dataTables_length {
+        margin-bottom: 1.5rem;
+        color: var(--text-secondary) !important;
+    }
+
+    /* Column Filters */
+    .filters input {
+        width: 100%;
+        padding: 6px 10px;
+        font-size: 0.85rem;
+        background: rgba(9, 9, 11, 0.4);
+        border: 1px solid var(--card-border);
+        border-radius: 0.5rem;
+        color: var(--text-main);
+        transition: all 0.2s;
+    }
+
+    .filters input:focus {
+        border-color: var(--accent);
+        background: rgba(9, 9, 11, 0.8);
+    }
+
+    /* Pagination */
+    .dataTables_paginate {
+        margin-top: 1.5rem !important;
+        padding-top: 1rem;
+        border-top: 1px solid var(--card-border);
+    }
+
+    .dataTables_paginate .paginate_button {
+        color: var(--text-secondary) !important;
+        border-radius: 0.5rem !important;
+        border: 1px solid transparent !important;
+        background: transparent !important;
+        transition: all 0.2s;
+        margin: 0 2px;
+        font-weight: 500;
+    }
+
+    .dataTables_paginate .paginate_button:hover {
+        background: rgba(139, 92, 246, 0.1) !important;
+        color: var(--text-main) !important;
+        border-color: var(--card-border) !important;
+    }
+
+    .dataTables_paginate .paginate_button.current {
+        background: linear-gradient(135deg, #8b5cf6, #ec4899) !important;
+        color: white !important;
+        border: none !important;
+        box-shadow: 0 4px 12px rgba(139, 92, 246, 0.4);
+    }
+
+    .dataTables_paginate .paginate_button.disabled {
+        color: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    /* Scrollbar for table */
+    div[style*="overflow-x:auto"]::-webkit-scrollbar {
+        height: 8px;
+    }
+
+    div[style*="overflow-x:auto"]::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 4px;
+    }
+
+    div[style*="overflow-x:auto"]::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+    }
+
+    div[style*="overflow-x:auto"]::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.2);
+    }
+</style>
+
+<div style="margin-bottom: 1.5rem;">
+    <h2 style="font-size: 1.8rem; margin: 0;">Welcome, <span style="color: var(--accent);">{{ user.username }}</span>
+    </h2>
+</div>
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+        <h2 style="margin:0;">All Estimations</h2>
+        <div style="display:flex; gap:1rem; align-items:center;">
+            <!-- Custom Length Selector -->
+            <select id="customLength"
+                style="width:auto; margin-bottom:0; height:42px; padding:0 1rem 0 0.5rem; background:rgba(9,9,11,0.6); border:1px solid var(--card-border); cursor:pointer; color:var(--text-main); border-radius:0.75rem;">
+                <option value="10">Show 10</option>
+                <option value="25" selected>Show 25</option>
+                <option value="50">Show 50</option>
+                <option value="100">Show 100</option>
+            </select>
+
+            <!-- Custom Search Box -->
+            <input type="text" id="customSearch" placeholder="Search..."
+                style="width:250px; margin-bottom:0; height:42px; padding:0 1rem; background:rgba(9,9,11,0.6); border:1px solid var(--card-border); color:var(--text-main); border-radius:0.75rem;">
+
+            <a href="{% url 'client_codes' %}" class="btn btn-secondary"
+                style="height:42px; display:inline-flex; align-items:center;">
+                Client Codes
+            </a>
+
+            <a href="{% url 'create_estimation' %}" class="btn btn-primary"
+                style="height:42px; display:inline-flex; align-items:center;">
+                + New Estimation
+            </a>
+        </div>
+    </div>
+
+    <div style="overflow-x:auto;">
+        <table id="estimationsTable" class="display" style="width:100%">
+            <thead>
+                <tr>
+                    <th>Client ID</th>
+                    <th>Job Type</th>
+                    <th>Client Name</th>
+                    <th>Builder</th>
+                    <th>Assigned To</th>
+                    <th>Address</th>
+                    <th>Status</th>
+                    <th>Due Date</th>
+                    <th>Estimator start Date</th>
+                    <th>Estimator Completion Date</th>
+                    <th>Quote Sent</th>
+                    <th>Invoice</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for est in estimations %}
+                <tr>
+                    <td>
+                        <span style="font-family:monospace; font-weight:bold;">
+                            {{ est.client_id }}
+                        </span>
+                    </td>
+
+                    <!-- Job Type COLOR -->
+                    <td>
+                        <span class="type-{{ est.job_type|lower }}">
+                            {{ est.get_job_type_display }}
+                        </span>
+                    </td>
+
+                    <td>{{ est.client_name }}</td>
+                    <td>{{ est.builder_name }}</td>
+                    <td>{{ est.name }}</td>
+
+
+                    <td title="{{ est.address }}">
+                        {{ est.address|truncatechars:30 }}
+                    </td>
+                    <!-- Status BADGE -->
+
+                    <td>
+                        <span class="badge status-{{ est.status|lower }}">
+                            {{ est.get_status_display }}
+                        </span>
+                    </td>
+                    <td>{{ est.client_due_date|date:"M d, Y"|default:"-" }}</td>
+                    <td>{{ est.estimation_start_date|date:"M d, Y"|default:"-" }}</td>
+                    <td>{{ est.estimation_completion_date|date:"M d, Y"|default:"-" }}</td>
+                    <td>{{ est.quotation_sent_date|date:"M d, Y"|default:"-" }}</td>
+
+                    <!-- Invoice BADGE -->
+                    <td>
+                        <span class="badge status-{{ est.invoice_status|lower }}">
+                            {{ est.get_invoice_status_display }}
+                        </span>
+                    </td>
+
+                    <td>{{ est.created_at|date:"M d, Y" }}</td>
+
+                    <td>
+                        <a href="#" data-url="{% url 'update_estimation' est.pk %}" class="edit-link"
+                            style="color: var(--accent); margin-right:1rem;">
+                            Edit
+                        </a>
+                        <a href="{% url 'estimation_logs' est.pk %}" style="color: var(--text-secondary);">
+                            Logs
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal -->
+<div id="edit-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6);
+            z-index:1000; align-items:center; justify-content:center;">
+    <div id="modal-content" class="card" style="max-width:600px; width:100%; max-height: 85vh; overflow-y: auto;">
+        Loading...
+    </div>
+</div>
+
+<!-- jQuery -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+
+<!-- DataTables JS -->
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+<!-- Modal JS -->
+<script>
+    function closeModal() {
+        const modal = document.getElementById('edit-modal');
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    }
+
+    function openEditModal(url) {
+        const modal = document.getElementById('edit-modal');
+        const content = document.getElementById('modal-content');
+
+        modal.style.display = 'flex';
+        content.innerHTML = '<div style="text-align:center; padding:2rem;">Loading...</div>';
+
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(res => res.text())
+            .then(html => {
+                content.innerHTML = html;
+                attachFormListener();
+            })
+            .catch(err => {
+                content.innerHTML = '<div style="color:red; padding:1rem;">Error loading form.</div>';
+                console.error(err);
+            });
+    }
+
+    function attachFormListener() {
+        const form = document.getElementById('estimation-edit-form');
+        if (!form) return;
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const formData = new FormData(form);
+            const content = document.getElementById('modal-content');
+
+            // Show saving state
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Saving...';
+            }
+
+            fetch(form.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+                .then(response => {
+                    if (response.redirected) {
+                        window.location.href = response.url;
+                        return;
+                    }
+                    return response.text().then(html => ({ ok: response.ok, html }));
+                })
+                .then(result => {
+                    if (!result) return; // redirected
+
+                    if (result.html.includes('Edit Estimation')) {
+                        content.innerHTML = result.html;
+                        attachFormListener();
+                    } else {
+                        window.location.reload();
+                    }
+                })
+                .catch(err => {
+                    console.error('Error submitting form:', err);
+                    alert('An error occurred. Please try again.');
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.textContent = 'Save Changes';
+                    }
+                });
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        if (e.target.classList.contains('edit-link')) {
+            e.preventDefault();
+            openEditModal(e.target.dataset.url);
+        }
+        if (e.target.id === 'edit-modal') {
+            closeModal();
+        }
+    });
+</script>
+
+<!-- DataTables column filters -->
+<script>
+    $(document).ready(function () {
+
+        var table = $('#estimationsTable').DataTable({
+            orderCellsTop: true,
+            fixedHeader: false,
+            pageLength: 25,
+            dom: 'rtip', // Hide default Search(f) and Length(l)
+            order: [[12, 'desc']],
+            initComplete: function () {
+                var api = this.api();
+
+                $('#estimationsTable thead tr')
+                    .clone(true)
+                    .addClass('filters')
+                    .appendTo('#estimationsTable thead');
+
+                api.columns().every(function (colIdx) {
+                    var cell = $('.filters th').eq(colIdx);
+                    var title = $(cell).text();
+
+                    if (title === 'Actions') {
+                        $(cell).html('');
+                        return;
+                    }
+
+                    $(cell).html('<input type="text" placeholder="Filter ' + title + '" />');
+
+                    $('input', cell).on('keyup change', function () {
+                        if (api.column(colIdx).search() !== this.value) {
+                            api.column(colIdx).search(this.value).draw();
+                        }
+                    });
+                });
+            }
+        });
+
+        // Link Custom Search Link
+        $('#customSearch').on('keyup', function () {
+            table.search(this.value).draw();
+        });
+
+        // Link Custom Length Selector
+        $('#customLength').on('change', function () {
+            table.page.len(this.value).draw();
+        });
+
+    });
+</script>
+
+{% endblock %}

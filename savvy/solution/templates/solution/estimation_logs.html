@@ -1,0 +1,50 @@
+{% extends 'solution/base.html' %}
+{% load solution_extras %}
+
+{% block content %}
+<div class="header">
+    <h2 style="margin: 0;">Logs for {{ estimation.client_id }}</h2>
+    <a href="{% url 'estimator_dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
+</div>
+
+<div class="card">
+    {% if logs %}
+    {% for log in logs %}
+    <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+            <span style="color: var(--accent);">Updated on {{ log.timestamp }}</span>
+            <span style="color: var(--text-secondary);">by {{ log.changed_by|default:"System" }}</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+            <div style="background: rgba(0,0,0,0.2); padding: 1rem; border-radius: 0.5rem;">
+                <h4 style="margin: 0 0 1rem 0; color: #f87171;">Previous Values</h4>
+                {% for key, value in log.previous_values.items %}
+                {% if value != log.new_values|get_item:key %}
+                <div style="margin-bottom: 0.5rem; display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-secondary);">{{ key }}:</span>
+                    <span>{{ value }}</span>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 1rem; border-radius: 0.5rem;">
+                <h4 style="margin: 0 0 1rem 0; color: #4ade80;">New Values</h4>
+                {% for key, value in log.new_values.items %}
+                {% if value != log.previous_values|get_item:key %}
+                <div style="margin-bottom: 0.5rem; display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-secondary);">{{ key }}:</span>
+                    <span>{{ value }}</span>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p style="text-align: center; color: var(--text-secondary);">No logs found for this estimation.</p>
+    {% endif %}
+</div>
+{% endblock %}
