@@ -44,13 +44,28 @@ def estimator_dashboard(request):
     return render(request, 'solution/dashboard.html', {'estimations': estimations})
 
 def create_estimation(request):
+    initial_data = {}
+    if request.user.is_authenticated and hasattr(request.user, 'estimator'):
+        initial_data['name'] = request.user.estimator.name
+        if request.user.estimator.trades and len(request.user.estimator.trades) > 0:
+            # Check if trade is valid choice? Assuming trades stored match choices keys ('PAINTING', etc.)
+            # If trades are stored as "Painting" (label), we might need mapping.
+            # Models say trades is list of strings. Assuming they match keys or we just try first.
+            first_trade = request.user.estimator.trades[0]
+            # Simple check if it matches keys, otherwise upper()
+            initial_data['job_type'] = first_trade.upper()
+
     if request.method == 'POST':
         form = EstimationForm(request.POST)
         if form.is_valid():
-            form.save()
+            estimation = form.save(commit=False)
+            if request.user.is_authenticated and hasattr(request.user, 'estimator'):
+                estimation.assigned_to = request.user.estimator
+            estimation.save()
             return redirect('estimator_dashboard')
     else:
-        form = EstimationForm()
+        form = EstimationForm(initial=initial_data)
+        
     return render(request, 'solution/estimation_form.html', {'form': form, 'title': 'Create Estimation'})
 
 def client_search(request):
@@ -239,9 +254,9 @@ def import_clients(request):
                         
                         if not client_id and job_prefix:
                             if job_prefix.endswith('-'):
-                                client_id = f"{job_prefix}0001"
+                                client_id = f"{job_prefix}0000"
                             else:
-                                client_id = f"{job_prefix}-0001"
+                                client_id = f"{job_prefix}-0000"
 
                         address = get_val(addr_idx) or "Imported Address"
                         

@@ -5,16 +5,7 @@
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
         <h2 style="margin:0;">Client Codes Reference</h2>
         <div style="display:flex; gap:1rem; align-items:center;">
-            <!-- Import Form -->
-            <form action="{% url 'import_clients' %}" method="post" enctype="multipart/form-data"
-                style="display:flex; gap:0.5rem; align-items:center;">
-                {% csrf_token %}
-                <label for="file-upload" class="btn btn-primary" style="margin:0; cursor:pointer;">
-                    Import Excel
-                </label>
-                <input id="file-upload" name="file" type="file" style="display:none;" onchange="this.form.submit()"
-                    accept=".xlsx, .xls">
-            </form>
+            <!-- Import Form Removed -->
 
             <a href="{% url 'estimator_dashboard' %}" class="btn btn-secondary">
                 Back to Dashboard

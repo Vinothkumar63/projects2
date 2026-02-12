@@ -263,7 +263,7 @@ class Estimation(models.Model):
                 
                 existing_ids = Estimation.objects.filter(
                     client_id__contains=f"-{client_prefix}{year}-"
-                ).values_list('client_id', flat=True)
+                ).exclude(name='Bulk Import').values_list('client_id', flat=True)
 
                 max_seq = 0
                 for eid in existing_ids:
@@ -281,7 +281,7 @@ class Estimation(models.Model):
                 # This ensures if we have "104" (1 record), the next one is 2.
                 total_existing = Estimation.objects.filter(
                     client_name__iexact=self.client_name
-                ).count()
+                ).exclude(name='Bulk Import').count()
                 
                 # New Sequence is Max of (Formatted Sequence, Total Count) + 1
                 new_num = max(max_seq, total_existing) + 1
