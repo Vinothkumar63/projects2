@@ -151,6 +151,7 @@
         <table id="estimationsTable" class="display" style="width:100%">
             <thead>
                 <tr>
+                    <th>S.No</th>
                     <th>Client ID</th>
                     <th>Job Type</th>
                     <th>Client Name</th>
@@ -158,18 +159,20 @@
                     <th>Assigned To</th>
                     <th>Address</th>
                     <th>Status</th>
+                    <th>Job Received Date</th>
                     <th>Due Date</th>
                     <th>Estimator start Date</th>
                     <th>Estimator Completion Date</th>
-                    <th>Quote Sent</th>
-                    <th>Invoice</th>
-                    <th>Created</th>
+                    <th>Yde Savvy Invoice </th>
+                    <th>Yde Solution Invoice </th>
+                   <!-- <th>Created</th> -->
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for est in estimations %}
                 <tr>
+                    <td>{{ forloop.counter }}</td>
                     <td>
                         <span style="font-family:monospace; font-weight:bold;">
                             {{ est.client_id }}
@@ -198,19 +201,43 @@
                             {{ est.get_status_display }}
                         </span>
                     </td>
+                    <td>{{ est.job_sent_date|date:"M d, Y"|default:"-" }}</td>
                     <td>{{ est.client_due_date|date:"M d, Y"|default:"-" }}</td>
                     <td>{{ est.estimation_start_date|date:"M d, Y"|default:"-" }}</td>
                     <td>{{ est.estimation_completion_date|date:"M d, Y"|default:"-" }}</td>
-                    <td>{{ est.quotation_sent_date|date:"M d, Y"|default:"-" }}</td>
+                    <td>
+                        <span class="badge 
+                            {% if est.yde_savvy_invoice_status == 'sent' %}
+                                status-sent
+                            {% else %}
+                                status-not_sent
+                            {% endif %}
+                                ">
+                            {{ est.yde_savvy_invoice_display }}
+                        </span>
+                    </td>
 
-                    <!-- Invoice BADGE -->
+                    <td>
+                        <span class="badge 
+                            {% if est.yde_solution_invoice_status == 'sent' %}
+                                status-sent
+                            {% else %}
+                                status-not_sent
+                            {% endif %}
+                                ">
+                            {{ est.yde_solution_invoice_display }}
+                        </span>
+                    </td>
+                   
+                    <!-- Invoice BADGE 
+                      <td>{{ est.ydesavvy_invoice_date|date:"M d, Y"|default:"-" }}</td>
+
                     <td>
                         <span class="badge status-{{ est.invoice_status|lower }}">
                             {{ est.get_invoice_status_display }}
                         </span>
                     </td>
-
-                    <td>{{ est.created_at|date:"M d, Y" }}</td>
+                    <td>{{ est.created_at|date:"M d, Y" }}</td>-->
 
                     <td>
                         <a href="#" data-url="{% url 'update_estimation' est.pk %}" class="edit-link"
@@ -342,7 +369,7 @@
             fixedHeader: false,
             pageLength: 25,
             dom: 'rtip', // Hide default Search(f) and Length(l)
-            order: [[12, 'desc']],
+            order: [[13, 'desc']],
             initComplete: function () {
                 var api = this.api();
 

@@ -44,8 +44,8 @@
                 {{ field }}
                 {% if field.help_text %}
                 <small
-                    style="color: var(--text-secondary); display: block; margin-top: -0.5rem; margin-bottom: 1rem;">{{
-                    field.help_text }}</small>
+                    style="color: var(--text-secondary); display: block; margin-top: -0.5rem; margin-bottom: 1rem;">
+                    {{ field.help_text }}</small>
                 {% endif %}
                 {% if field.errors %}
                 <div style="color: #f87171; font-size: 0.875rem;">{{ field.errors }}</div>
@@ -104,9 +104,9 @@
                         return;
                     }
 
-                    data.forEach(name => {
+                    data.forEach(client => {
                         const item = document.createElement("div");
-                        item.textContent = name;
+                        item.textContent = client.display_text || client.name;
                         item.style.padding = "8px";
                         item.style.cursor = "pointer";
                         item.style.color = "#fff";
@@ -119,7 +119,14 @@
                         });
 
                         item.onclick = () => {
-                            input.value = name;
+                            input.value = client.name;
+
+                            // Autofill Job Type
+                            const jobTypeSelect = document.querySelector('select[name="job_type"]');
+                            if (jobTypeSelect && client.job_type) {
+                                jobTypeSelect.value = client.job_type;
+                            }
+
                             dropdown.style.display = "none";
                         };
 

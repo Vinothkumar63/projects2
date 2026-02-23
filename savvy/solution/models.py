@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from django.utils.html import format_html
+from django.core.exceptions import ValidationError
 import re
 
 class Client(models.Model):
@@ -154,20 +156,46 @@ class Estimation(models.Model):
     builder_name = models.CharField(max_length=255, blank=True)
     
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
-    invoice_status = models.CharField(max_length=20, choices=INVOICE_STATUS_CHOICES, default='NOT_SENT')
+    #invoice_status = models.CharField(max_length=20, choices=INVOICE_STATUS_CHOICES, default='NOT_SENT')
     
     due_date = models.DateField(null=True, blank=True)
     client_due_date = models.DateField(null=True, blank=True, verbose_name="Client Due Date")
+    job_sent_date = models.DateField(null=True, blank=True, verbose_name="Job Sent Date")
     
     assigned_to = models.ForeignKey(Estimator, on_delete=models.SET_NULL, null=True, blank=True, related_name='estimations')
     
     estimation_start_date = models.DateField(null=True, blank=True)
-    quotation_sent_date = models.DateField(null=True, blank=True)
-    approval_date = models.DateField(null=True, blank=True)
+    estimation_completion_date = models.DateField(null=True, blank=True)
+    # Yde Savvy Invoice
+    yde_savvy_invoice_status = models.CharField(
+    max_length=20,
+    choices=INVOICE_STATUS_CHOICES,
+    default='NOT_SENT'
+    )
+
+    yde_savvy_invoice_date = models.DateField(null=True, blank=True)
+
+
+# Yde Solution Invoice
+    yde_solution_invoice_status = models.CharField(
+        max_length=20,
+        choices=INVOICE_STATUS_CHOICES,
+        default='NOT_SENT'
+    )
+
+    yde_solution_invoice_date = models.DateField(null=True, blank=True)
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-
+    def yde_solution_invoice_display(self):
+        if self.yde_solution_invoice_status == "SENT" and self.yde_solution_invoice_date:
+            return f"Sent - {self.yde_solution_invoice_date.strftime('%b %d, %Y')}"
+        return "Not Sent"
+    def yde_savvy_invoice_display(self):
+        if self.yde_savvy_invoice_status == "SENT" and self.yde_savvy_invoice_date:
+            return f"Sent - {self.yde_savvy_invoice_date.strftime('%b %d, %Y')}"
+        return "Not Sent"
+    
     def save(self, *args, **kwargs):
         # Ensure fields are stripped for consistent comparison
         self.client_name = self.client_name.strip()
@@ -305,6 +333,27 @@ class ClientCode(Estimation):
         proxy = True
         verbose_name = 'Client Code'
         verbose_name_plural = 'Client Codes'
+
+class HistoricalJob(models.Model):
+    JOB_TYPE_CHOICES = [
+        ('PAINTING', 'Painting'),
+        ('TILING', 'Tiling'),
+        ('RENDERING', 'Rendering'),
+        ('CLADDING', 'Cladding'),
+        ('OTHERS', 'Others'),
+    ]
+
+    client_name = models.CharField(max_length=255)
+    address = models.TextField(blank=True)
+    job_type = models.CharField(max_length=50, choices=JOB_TYPE_CHOICES, default='OTHERS')
+    job_number = models.CharField(max_length=100, blank=True, verbose_name="Old Job Number")
+    date_completed = models.DateField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    import_source = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.client_name} - {self.job_number or 'No Number'}"
 
 class EstimationLog(models.Model):
     estimation = models.ForeignKey(Estimation, on_delete=models.CASCADE, related_name='logs')

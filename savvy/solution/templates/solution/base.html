@@ -296,6 +296,7 @@
             <h1>Estimator Dashboard</h1>
             <div style="display: flex; gap: 1rem;">
                 <a href="{% url 'estimator_dashboard' %}" class="btn btn-secondary">Home</a>
+                <a href="{% url 'historical_jobs_list' %}" class="btn btn-secondary">History</a>
                 {% if user.is_authenticated %}
                 <form action="{% url 'logout' %}" method="post" style="display: inline;">
                     {% csrf_token %}

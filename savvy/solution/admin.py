@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django import forms
 from django.contrib.auth.models import User
-from .models import Client, Job, JobPicker, JobAssignment, EmailLog, Estimation, EstimationLog, Estimator
+from .models import Client, Job, JobPicker, JobAssignment, EmailLog, Estimation, EstimationLog, Estimator, HistoricalJob
 
 # Customize Admin Branding
 admin.site.site_header = "Savvy Admin"
@@ -143,8 +143,11 @@ class EstimationLogInline(admin.TabularInline):
 
 @admin.register(Estimation)
 class EstimationAdmin(admin.ModelAdmin):
-    list_display = ('client_id', 'client_name', 'job_type', 'builder_name', 'status', 'invoice_status', 'client_due_date', 'estimation_start_date', 'quotation_sent_date', 'created_at')
-    list_filter = ('job_type', 'status', 'invoice_status', 'created_at')
+    list_display = ('client_id', 'client_name', 'job_type', 'job_sent_date',
+                    'builder_name', 'status','yde_savvy_invoice_display', 'yde_solution_invoice_display',
+                    'client_due_date', 'estimation_start_date', 'estimation_completion_date', 'created_at'
+                    )
+    list_filter = ('job_type', 'status',  'created_at') #'invoice_status',
     search_fields = ('client_id', 'client_name', 'address', 'builder_name', 'name')
     readonly_fields = ('created_at', 'updated_at')
     date_hierarchy = 'created_at'
@@ -190,3 +193,9 @@ class ClientCodeAdmin(admin.ModelAdmin):
     
     def has_add_permission(self, request):
         return False
+@admin.register(HistoricalJob)
+class HistoricalJobAdmin(admin.ModelAdmin):
+    list_display = ('client_name', 'job_number', 'job_type', 'date_completed', 'created_at')
+    list_filter = ('job_type', 'date_completed')
+    search_fields = ('client_name', 'job_number', 'address', 'description')
+    readonly_fields = ('created_at',)

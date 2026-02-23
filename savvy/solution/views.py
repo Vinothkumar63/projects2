@@ -1,6 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
-from .models import Estimation, EstimationLog
 from .forms import EstimationForm
 from django.forms.models import model_to_dict
 import json
@@ -9,11 +8,33 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.db.models import Count
 from django.views.decorators.http import require_POST
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.views.decorators.csrf import csrf_exempt
+from django.db.models import Q
+import datetime
+import openpyxl
+from .models import Estimation, EstimationLog, HistoricalJob, Estimator
 
 # Create your views here.
 
 # Create your views here.
+
+def parse_date(date_val):
+    if not date_val:
+        return None
+    if isinstance(date_val, datetime.datetime):
+        return date_val.date()
+    if isinstance(date_val, datetime.date):
+        return date_val
+    if isinstance(date_val, str):
+        # Try common formats
+        for fmt in ('%Y-%m-%d', '%d/%m/%Y', '%m/%d/%Y', '%d-%m-%Y', '%Y/%m/%d'):
+            try:
+                return datetime.datetime.strptime(date_val.strip(), fmt).date()
+            except ValueError:
+                continue
+    return None
+
 
 @staff_member_required
 def toggle_automation(request):
@@ -74,14 +95,54 @@ def client_search(request):
     if len(q) < 2:
         return JsonResponse([], safe=False)
 
+    # Get distinct (client_name, job_type) pairs matching the query
+    # We want to show the user all variations so they can pick the right one
+    qs = Estimation.objects.filter(client_name__icontains=q)
+    # Filter by Estimator's Trades if applicable
+    if request.user.is_authenticated and hasattr(request.user, 'estimator'):
+        estimator_trades = request.user.estimator.trades
+        if estimator_trades:
+            # Ensure we only show job types this estimator is allowed to handle
+            qs = qs.filter(job_type__in=estimator_trades)
+
     clients = (
-        Estimation.objects
-        .filter(client_name__icontains=q)
-        .values_list('client_name', flat=True)
+        qs.values('client_name', 'job_type', 'client_id')
         .distinct()[:10]
     )
 
-    return JsonResponse(list(clients), safe=False)    
+    results = []
+    seen = set()
+
+    for c in clients:
+        job_type = c['job_type']
+        client_id = c.get('client_id', '')
+
+        # Fix Job Type based on Client ID prefix if available
+        # R- -> RENDERING, P- -> PAINTING, T- -> TILING, C- -> CLADDING
+        if client_id:
+            msg = client_id.upper()
+            if msg.startswith('R-'):
+                job_type = 'RENDERING'
+            elif msg.startswith('P-'):
+                job_type = 'PAINTING'
+            elif msg.startswith('T-'):
+                job_type = 'TILING'
+            elif msg.startswith('C-'):
+                job_type = 'CLADDING'
+        
+        # Deduplicate manually since we might change job_type
+        key = (c['client_name'], job_type)
+        if key in seen:
+            continue
+        seen.add(key)
+
+        results.append({
+            'name': c['client_name'],
+            'job_type': job_type,
+            'display_text': f"{c['client_name']} ({job_type.title()})"
+        })
+
+    return JsonResponse(results, safe=False)
 
 def update_estimation(request, pk):
     estimation = get_object_or_404(Estimation, pk=pk)
@@ -188,7 +249,7 @@ def import_clients(request):
                 return redirect('client_codes')
                 
             try:
-                wb = openpyxl.load_workbook(excel_file)
+                wb = openpyxl.load_workbook(excel_file, data_only=True)
                 ws = wb.active
                 
                 rows = list(ws.iter_rows(values_only=True))
@@ -197,35 +258,44 @@ def import_clients(request):
                     return redirect('client_codes')
 
                 # Header detection logic
-                header_row = [str(cell).strip().lower() for cell in rows[0] if cell]
+                header_row = rows[0]
+                indices = {
+                    'name': -1, 'addr': -1, 'job': -1, 'id': -1, 'prefix': -1,
+                    'builder': -1, 'estimator': -1, 'status': -1, 
+                    'due_date': -1, 'start_date': -1, 'comp_date': -1,
+                    'quote_date': -1, 'invoice_status': -1, 'invoice_date': -1
+                }
                 
-                # Default indices (fallback)
-                name_idx, addr_idx, job_idx, id_idx, prefix_idx = 0, 1, 2, -1, -1
-                
-                # Smart detection
-                # Convert headers to lower case for comparison
-                header_row_lower = [str(cell).strip().lower() for cell in rows[0] if cell]
-                
-                # We need to map based on the original header row index
-                # header_row (original) might have empty cells, so we should enumerate the ORIGINAL row
-                
-                for idx, cell in enumerate(rows[0]):
+                for idx, cell in enumerate(header_row):
                     if not cell: continue
                     h = str(cell).strip().lower()
                     
-                    if 'job prefix' in h: prefix_idx = idx
-                    elif 'digit 1' in h: job_idx = idx
-                    elif 'client name' in h: name_idx = idx
-                    elif 'address' in h: addr_idx = idx
-                    elif 'client id' in h or ('code' in h and 'cust' not in h): id_idx = idx
+                    # More specific matches first
+                    if 'client name' in h: indices['name'] = idx
+                    elif 'client id' in h or ('code' in h and 'cust' not in h): indices['id'] = idx
+                    elif 'job prefix' in h: indices['prefix'] = idx
+                    elif 'invoice status' in h: indices['invoice_status'] = idx
+                    elif 'invoice date' in h: indices['invoice_date'] = idx
+                    elif 'client due' in h: indices['due_date'] = idx
+                    elif 'due date' in h: indices['due_date'] = idx
+                    elif 'start date' in h: indices['start_date'] = idx
+                    elif 'comp' in h and 'date' in h: indices['comp_date'] = idx
+                    elif 'quote' in h and 'date' in h: indices['quote_date'] = idx
                     
-                    # Fallback matches if specific ones not found yet
-                    elif name_idx == -1 and ('name' in h and 'client' in h): name_idx = idx
-                    elif job_idx == -1 and ('job' in h or 'type' in h): job_idx = idx
-                
-                # If still defaults
-                if name_idx == -1 and addr_idx == -1 and job_idx == -1:
-                    name_idx, addr_idx, job_idx = 0, 1, 2
+                    # General matches
+                    elif 'status' in h: indices['status'] = idx
+                    elif 'digit 1' in h or 'trade' in h or 'type' in h or 'job' in h: indices['job'] = idx
+                    elif 'address' in h: indices['addr'] = idx
+                    elif 'builder' in h: indices['builder'] = idx
+                    elif 'estimator' in h or 'assigned' in h: indices['estimator'] = idx
+                    elif 'start' in h: indices['start_date'] = idx
+                    elif 'comp' in h or 'finish' in h: indices['comp_date'] = idx
+                    elif 'quote' in h: indices['quote_date'] = idx
+
+                # Fallback core fields
+                if indices['name'] == -1: indices['name'] = 0
+                if indices['addr'] == -1 and len(header_row) > 1: indices['addr'] = 1
+                if indices['job'] == -1 and len(header_row) > 2: indices['job'] = 2
 
                 count = 0
                 error_count = 0
@@ -234,61 +304,101 @@ def import_clients(request):
                 # Iterate data rows
                 for row in rows[1:]:
                     try:
-                        if not row: continue
+                        if not any(row): continue
 
-                        def get_val(idx):
-                            if idx >= 0 and idx < len(row) and row[idx]:
+                        def get_val(key):
+                            idx = indices.get(key, -1)
+                            if idx >= 0 and idx < len(row) and row[idx] is not None:
                                 return str(row[idx]).strip()
                             return ""
 
-                        client_name = get_val(name_idx)
-                        # Fallback for name if using default indices
-                        if not client_name and name_idx == -1 and len(row) > 0: 
-                            client_name = str(row[0]).strip()
-                        
+                        def get_raw(key):
+                            idx = indices.get(key, -1)
+                            if idx >= 0 and idx < len(row):
+                                return row[idx]
+                            return None
+
+                        client_name = get_val('name')
                         if not client_name: continue # Required field
                         
-                        client_id = get_val(id_idx)
-                        # Prefix Logic: P-1ST26- -> P-1ST26-0001
-                        job_prefix = get_val(prefix_idx)
+                        client_id = get_val('id')
+                        job_prefix = get_val('prefix')
                         
                         if not client_id and job_prefix:
-                            if job_prefix.endswith('-'):
-                                client_id = f"{job_prefix}0000"
-                            else:
-                                client_id = f"{job_prefix}-0000"
+                            client_id = f"{job_prefix}0000" if job_prefix.endswith('-') else f"{job_prefix}-0000"
 
-                        address = get_val(addr_idx) or "Imported Address"
+                        address = get_val('addr') or "Imported Address"
                         
-                        job_type_raw = get_val(job_idx).upper()
-                        # Fallback for job type
-                        if not job_type_raw and job_idx == -1 and len(row) > 2:
-                            job_type_raw = str(row[2]).strip().upper()
-                        
-                        # Infer from Prefix if still empty
-                        if not job_type_raw and job_prefix:
-                            if job_prefix.upper().startswith('P'): job_type_raw = 'P'
-                            elif job_prefix.upper().startswith('T'): job_type_raw = 'T'
-                            elif job_prefix.upper().startswith('R'): job_type_raw = 'R'
-                            elif job_prefix.upper().startswith('C'): job_type_raw = 'C'
+                        job_type_raw = get_val('job').strip().upper()
+                        job_type = 'OTHERS'
+                        if 'TILE' in job_type_raw or job_type_raw.startswith('T'):
+                            job_type = 'TILING'
+                        elif 'PAINT' in job_type_raw or job_type_raw.startswith('P'):
+                            job_type = 'PAINTING'
+                        elif 'RENDER' in job_type_raw or job_type_raw.startswith('R'):
+                            job_type = 'RENDERING'
+                        elif 'CLAD' in job_type_raw or job_type_raw.startswith('C'):
+                            job_type = 'CLADDING'
+                        elif job_prefix:
+                            p = job_prefix.upper()
+                            if p.startswith('P'): job_type = 'PAINTING'
+                            elif p.startswith('T'): job_type = 'TILING'
+                            elif p.startswith('R'): job_type = 'RENDERING'
+                            elif p.startswith('C'): job_type = 'CLADDING'
 
-                        # Normalize Job Type (Handle P/T/R/C from "Digit 1" or full words)
-                        job_type = 'PAINTING'
-                        if job_type_raw:
-                            if job_type_raw == 'P' or 'PAINT' in job_type_raw: job_type = 'PAINTING'
-                            elif job_type_raw == 'T' or 'TILE' in job_type_raw: job_type = 'TILING'
-                            elif job_type_raw == 'R' or 'RENDER' in job_type_raw: job_type = 'RENDERING'
-                            elif job_type_raw == 'C' or 'CLAD' in job_type_raw: job_type = 'CLADDING'
-                        
+                        # Status normalization
+                        status_raw = get_val('status').upper()
+                        status = 'PENDING'
+                        if 'PROGRESS' in status_raw or 'PROG' in status_raw: status = 'IN_PROGRESS'
+                        elif 'COMP' in status_raw or 'DONE' in status_raw: status = 'COMPLETED'
+                        elif 'HOLD' in status_raw: status = 'ON_HOLD'
+                        elif 'CAN' in status_raw: status = 'CANCELLED'
+
+                        # Invoice Status normalization
+                        inv_status_raw = get_val('invoice_status').upper()
+                        inv_status = 'NOT_SENT'
+                        if 'SENT' in inv_status_raw: inv_status = 'SENT'
+                        elif 'PAID' in inv_status_raw: inv_status = 'PAID'
+                        elif 'OVER' in inv_status_raw: inv_status = 'OVERDUE'
+
+                        # Estimator lookup
+                        est_name = get_val('estimator')
+                        estimator = None
+                        if est_name:
+                            estimator = Estimator.objects.filter(name__iexact=est_name).first()
+
+                        # Date parsing
+                        client_due_date = parse_date(get_raw('due_date'))
+                        start_date = parse_date(get_raw('start_date'))
+                        comp_date = parse_date(get_raw('comp_date'))
+                        quote_date = parse_date(get_raw('quote_date'))
+                        invoice_date = parse_date(get_raw('invoice_date'))
+
+                        # Determine display name for "Assigned To" text column
+                        display_name = est_name or "Imported"
+                        # If we have full details, don't use "Bulk Import" name so it shows in dashboard
+                        # unless it's clearly just a code import (missing most fields)
+                        import_name = display_name
+                        if not any([status_raw, est_name, comp_date, invoice_date]):
+                            import_name = "Bulk Import"
+
                         # Create Estimation
                         Estimation.objects.create(
-                            client_id=client_id, # Can be empty, model will handle generation if empty
+                            client_id=client_id,
                             client_name=client_name,
                             address=address,
                             job_type=job_type,
-                            name="Bulk Import",
+                            builder_name=get_val('builder'),
+                            name=import_name,
+                            assigned_to=estimator,
+                            status=status,
+                            invoice_status=inv_status,
+                            client_due_date=client_due_date,
+                            estimation_start_date=start_date,
+                            estimation_completion_date=comp_date,
+                            quotation_sent_date=quote_date,
+                            invoice_date=invoice_date,
                             description=f"Imported from {excel_file.name}",
-                            status='PENDING'
                         )
                         created_count += 1
                         count += 1
@@ -298,16 +408,108 @@ def import_clients(request):
                         continue
 
                 if created_count > 0:
-                    messages.success(request, f"Successfully imported {created_count} clients.")
+                    messages.success(request, f"Successfully imported {created_count} estimations.")
                 elif error_count > 0:
-                    messages.warning(request, f"Import finished but {error_count} rows failed. No clients added.")
+                    messages.warning(request, f"Import finished but {error_count} rows failed. No records added.")
                 else:
                     messages.info(request, "No data found in the file to import.")
                     
-                return redirect('client_codes')
+                return redirect('dashboard') # Redirect to main dashboard to see results
             except Exception as e:
                 print(f"Import Error: {e}")
                 messages.error(request, f"Critical Import Error: {str(e)}")
                 return redirect('client_codes')
     
     return redirect('client_codes')
+
+@login_required
+def historical_jobs_list(request):
+    jobs = HistoricalJob.objects.all().order_by('-date_completed')
+    
+    q = request.GET.get('q', '').strip()
+    job_type = request.GET.get('job_type')
+    
+    if q:
+        jobs = jobs.filter(
+            Q(client_name__icontains=q) |
+            Q(job_number__icontains=q) |
+            Q(address__icontains=q) |
+            Q(description__icontains=q)
+        )
+    
+    if job_type:
+        jobs = jobs.filter(job_type=job_type)
+        
+    return render(request, 'solution/historical_jobs_list.html', {'jobs': jobs})
+
+@login_required
+def import_historical_jobs(request):
+    if request.method == 'POST':
+        excel_file = request.FILES.get('file')
+        if not excel_file:
+            messages.error(request, "Please select an Excel file.")
+            return redirect('historical_jobs_list')
+            
+        try:
+            wb = openpyxl.load_workbook(excel_file)
+            ws = wb.active
+            rows = list(ws.iter_rows(values_only=True))
+            
+            if not rows or len(rows) < 2:
+                messages.warning(request, "File is empty.")
+                return redirect('historical_jobs_list')
+                
+            header_row = rows[0]
+            indices = {
+                'client': -1, 'address': -1, 'type': -1, 'number': -1, 'date': -1, 'desc': -1
+            }
+            
+            for i, h in enumerate(header_row):
+                if not h: continue
+                h = str(h).lower()
+                if 'client' in h: indices['client'] = i
+                elif 'address' in h: indices['address'] = i
+                elif 'type' in h: indices['type'] = i
+                elif 'job' in h and ('number' in h or '#' in h): indices['number'] = i
+                elif 'date' in h or 'completed' in h: indices['date'] = i
+                elif 'desc' in h: indices['desc'] = i
+
+            count = 0
+            for row in rows[1:]:
+                def val(key):
+                    idx = indices[key]
+                    if idx != -1 and idx < len(row):
+                        return row[idx]
+                    return None
+
+                client_name = val('client')
+                if not client_name: continue
+                
+                jt_raw = str(val('type') or '').upper()
+                job_type = 'OTHERS'
+                if 'PAINT' in jt_raw or jt_raw == 'P': job_type = 'PAINTING'
+                elif 'TILE' in jt_raw or jt_raw == 'T': job_type = 'TILING'
+                elif 'RENDER' in jt_raw or jt_raw == 'R': job_type = 'RENDERING'
+                elif 'CLAD' in jt_raw or jt_raw == 'C': job_type = 'CLADDING'
+
+                dt = val('date')
+                if dt and not isinstance(dt, (datetime.date, datetime.datetime)):
+                    dt = None
+
+                HistoricalJob.objects.create(
+                    client_name=str(client_name),
+                    address=str(val('address') or ''),
+                    job_type=job_type,
+                    job_number=str(val('number') or ''),
+                    date_completed=dt,
+                    description=str(val('desc') or ''),
+                    import_source=excel_file.name
+                )
+                count += 1
+                
+            messages.success(request, f"Successfully imported {count} historical jobs.")
+            
+        except Exception as e:
+            messages.error(request, f"Error during import: {e}")
+            
+    return redirect('historical_jobs_list')

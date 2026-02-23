@@ -11,6 +11,7 @@
 
     {% get_admin_dashboard_stats as stats %}
     {% get_automation_status as automation %}
+    {% csrf_token %}
 
     <!-- Automation Control Panel -->
     <div class="module"
@@ -37,28 +38,44 @@
 
     <script>
         function toggleAutomation(action) {
+            // Get CSRF token from input if available, else template variable
+            const tokenInput = document.querySelector('[name=csrfmiddlewaretoken]');
+            const token = tokenInput ? tokenInput.value : '{{ csrf_token }}';
+
             fetch("{% url 'admin_automation_control' %}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-CSRFToken': '{{ csrf_token }}'
+                    'X-CSRFToken': token
                 },
                 body: 'action=' + action
             })
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) {
+                        return response.text().then(text => {
+                            throw new Error(text || 'Server error ' + response.status);
+                        });
+                    }
+                    return response.json();
+                })
                 .then(data => {
                     const statusText = document.getElementById('auto-status-text');
                     if (data.status === 'active') {
                         statusText.innerText = 'RUNNING';
                         statusText.style.color = '#10b981';
                         alert('Automation Started');
-                    } else {
+                    } else if (data.status === 'inactive') {
                         statusText.innerText = 'STOPPED';
                         statusText.style.color = '#ef4444';
                         alert('Automation Stopped');
+                    } else if (data.status === 'error') {
+                        alert('Error: ' + data.message);
                     }
                 })
-                .catch(err => console.error('Error:', err));
+                .catch(err => {
+                    console.error('Error:', err);
+                    alert('Command failed. Check console for details.');
+                });
         }
     </script>
 

@@ -17,6 +17,7 @@
         <table class="display" style="width:100%; border-collapse: separate; border-spacing: 0;">
             <thead>
                 <tr>
+                    <th>S.No</th>
                     <th>Client Name</th>
                     <th>Digit 1 - Trade</th>
                     <th>Cust Code</th>
@@ -27,6 +28,7 @@
             <tbody>
                 {% for row in rows %}
                 <tr>
+                    <td style="color:var(--text-secondary);">{{ forloop.counter }}</td>
                     <td style="font-weight:600; color:var(--text-main);">{{ row.client_name }}</td>
                     <td>
                         <span class="badge"
@@ -40,7 +42,7 @@
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="5" style="text-align:center; padding:2rem;">
+                    <td colspan="6" style="text-align:center; padding:2rem;">
                         No client codes found based on existing estimations.
                     </td>
                 </tr>

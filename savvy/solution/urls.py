@@ -14,5 +14,7 @@ urlpatterns = [
     path('client-codes/', views.client_codes, name='client_codes'),
     path('client-codes/', views.client_codes, name='client_codes'),
     path('import-clients/', views.import_clients, name='import_clients'),
+    path('historical-jobs/', views.historical_jobs_list, name='historical_jobs_list'),
+    path('import-historical/', views.import_historical_jobs, name='import_historical_jobs'),
     path('admin/automation-control/', views.toggle_automation, name='admin_automation_control'),
 ]

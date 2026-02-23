@@ -51,6 +51,25 @@ class EstimationModelTests(TestCase):
         self.assertEqual(e.logs.count(), 1)
         self.assertEqual(e.logs.first().new_values['status'], 'COMPLETED')
 
+    def test_historical_job_isolation(self):
+        from .models import HistoricalJob, Estimation
+        
+        # Create a historical job
+        HistoricalJob.objects.create(client_name="Old Client", job_type="PAINTING")
+        
+        # Create a new estimation
+        e = Estimation.objects.create(client_name="New Client", job_type="PAINTING", status="PENDING")
+        
+        # Verify isolation
+        self.assertEqual(Estimation.objects.count(), 1)
+        self.assertEqual(HistoricalJob.objects.count(), 1)
+        
+        # Verify that HistoricalJob doesn't affect sequential ID generation
+        # (Assuming count is used in sequence logic for same client name)
+        e2 = Estimation.objects.create(client_name="Old Client", job_type="PAINTING", status="PENDING", address="123 test st")
+        # If it was counting HistoricalJob, it might be 0002. But it should be 0001.
+        self.assertTrue(e2.client_id.endswith("-0001"))
+
 class EmailProcessorTests(TestCase):
     def test_classify_estimation_type(self):
         processor = EmailProcessor()
